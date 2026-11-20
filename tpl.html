@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard · Origen de ventas Hackathon</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b1f2a;--mu:#667085;--bd:#e4e7ee;--ac:#4f46e5;--ac2:#eef0ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1219;--card:#181c27;--tx:#e8eaf2;--mu:#9aa3b8;--bd:#272d3d;--ac:#8b86ff;--ac2:#22264a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1219;--card:#181c27;--tx:#e8eaf2;--mu:#9aa3b8;--bd:#272d3d;--ac:#8b86ff;--ac2:#22264a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:20px 24px 0;max-width:1400px;margin:auto}
+h1{font-size:22px;margin:0 0 2px}.sub{color:var(--mu);margin:0 0 14px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--bd);overflow-x:auto}
+.tab{border:0;background:none;color:var(--mu);padding:10px 16px;font:600 14px inherit;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ac);border-color:var(--ac)}
+main{max-width:1400px;margin:auto;padding:16px 24px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.bar label{display:flex;flex-direction:column;font-size:11px;color:var(--mu);gap:3px;text-transform:uppercase;letter-spacing:.04em}
+select,input[type=search]{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;font:13px inherit;max-width:220px}
+.chk{flex-direction:row!important;align-items:center;text-transform:none!important;font-size:13px!important;color:var(--tx)!important}
+button.rst{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:600 13px inherit;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.k{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.k b{display:block;font-size:26px;letter-spacing:-.02em}.k span{color:var(--mu);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.c h3{margin:0 0 8px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cv{position:relative;height:280px}.wide{grid-column:1/-1}
+.tw{overflow-x:auto;max-height:520px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{position:sticky;top:0;background:var(--card);text-align:left;color:var(--mu);font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:8px;border-bottom:1px solid var(--bd);cursor:pointer;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--bd);vertical-align:top}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pb{display:inline-block;height:6px;border-radius:3px;background:var(--ac);vertical-align:middle;margin-left:6px}
+.empty{color:var(--mu);padding:30px;text-align:center}
+</style></head><body>
+<header><h1>Origen de ventas · Hackathon</h1><p class="sub" id="sub"></p><div class="tabs" id="tabs"></div></header>
+<main id="main"></main>
+<script>
+const D=__DATA__;
+const PAL=["#4f46e5","#06b6d4","#f59e0b","#10b981","#ef4444","#8b5cf6","#ec4899","#84cc16","#64748b","#f97316"];
+const fmt=n=>Math.round(n).toLocaleString("es-MX"),pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"—";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
+const ST={};let cur=0,charts=[];
+D.forEach((d,i)=>{ST[i]={f:{},tog:d.togd,by:d.dims[1].k,q:"",sort:"n",asc:false}});
+function init(){
+ const t=document.getElementById("tabs");
+ D.forEach((d,i)=>{const b=document.createElement("button");b.className="tab";b.textContent=d.title;b.onclick=()=>{cur=i;render()};t.appendChild(b)});
+ render();
+}
+function rowsOf(d,s){
+ const nd=d.dims.length,bi=d.dims.findIndex(x=>x.k==d.badk),bad=new Set(d.bad);
+ return d.rows.filter(r=>{
+  for(const k in s.f){const j=d.dims.findIndex(x=>x.k==k);if(s.f[k]!==""&&d.dims[j].v[r[j]]!==s.f[k])return false}
+  if(!s.tog&&bad.has(d.dims[bi].v[r[bi]]))return false;return true});
+}
+function agg(d,rows,k){const j=d.dims.findIndex(x=>x.k==k),nd=d.dims.length,m=new Map();
+ rows.forEach(r=>{const v=d.dims[j].v[r[j]],o=m.get(v)||{n:0,m:0};o.n+=r[nd];if(d.meas)o.m+=r[nd+1];m.set(v,o)});return m}
+function render(){
+ const d=D[cur],s=ST[cur],nd=d.dims.length;
+ document.querySelectorAll(".tab").forEach((b,i)=>b.classList.toggle("on",i==cur));
+ document.getElementById("sub").textContent=d.sub;
+ const rows=rowsOf(d,s),tot=rows.reduce((a,r)=>a+r[nd],0),mon=d.meas?rows.reduce((a,r)=>a+r[nd+1],0):0;
+ const all=d.rows.reduce((a,r)=>a+r[nd],0);
+ const bi=d.dims.findIndex(x=>x.k==d.badk),bad=new Set(d.bad);
+ const good=rows.filter(r=>!bad.has(d.dims[bi].v[r[bi]])).reduce((a,r)=>a+r[nd],0);
+ let h=`<div class="bar">`;
+ d.dims.forEach(x=>{h+=`<label>${esc(x.l)}<select data-k="${x.k}"><option value="">Todos</option>${[...x.v].sort((a,b)=>a.localeCompare(b,"es",{numeric:true})).map(v=>`<option ${s.f[x.k]===v?"selected":""} value="${esc(v)}">${esc(cut(v,60))}</option>`).join("")}</select></label>`});
+ h+=`<label class="chk"><input type="checkbox" id="tog" ${s.tog?"checked":""}>&nbsp;${esc(d.tog)}</label><button class="rst" id="rst">Limpiar filtros</button></div>`;
+ h+=`<div class="kpis"><div class="k"><b>${fmt(tot)}</b><span>${d.unit} (filtradas) · ${pct(tot,all)} del total</span></div>`;
+ if(!d.meas)h+=`<div class="k"><b>${pct(good,tot)}</b><span>Clasificadas como Hackathon (${fmt(good)})</span></div>`;
+ if(d.kx){const j=d.dims.findIndex(x=>x.k==d.kx[0]),c=rows.filter(r=>d.dims[j].v[r[j]]==d.kx[1]).reduce((a,r)=>a+r[nd],0);h+=`<div class="k"><b>${fmt(c)}</b><span>${esc(d.kx[2])} · ${pct(c,tot)}</span></div>`}
+ [d.dims[1],d.dims[2]].forEach(x=>{const m=agg(d,rows,x.k);const top=[...m].filter(e=>!bad.has(e[0])).sort((a,b)=>b[1].n-a[1].n)[0];
+  h+=`<div class="k"><b style="font-size:18px">${top?esc(cut(top[0],26)):"—"}</b><span>Principal · ${esc(x.l)}${top?" ("+pct(top[1].n,tot)+")":""}</span></div>`});
+ h+=`</div><div class="grid"><div class="c wide"><h3>Evolución por mes <select id="by">${d.dims.filter(x=>x.k!="mes").map(x=>`<option value="${x.k}" ${s.by==x.k?"selected":""}>Desglosar por ${esc(x.l)}</option>`).join("")}</select></h3><div class="cv"><canvas id="c0"></canvas></div></div>`;
+ d.charts.forEach((c,i)=>{const x=d.dims.find(z=>z.k==c[0]);h+=`<div class="c"><h3>${esc(x.l)}</h3><div class="cv"><canvas id="c${i+1}"></canvas></div></div>`});
+ h+=`<div class="c wide"><h3>Conteo por medio (número de ${d.unit})</h3><div class="tw" id="med"></div></div><div class="c wide"><h3>Detalle <input type="search" id="q" placeholder="Buscar…" value="${esc(s.q)}"></h3><div class="tw" id="tw"></div></div></div>`;
+ const main=document.getElementById("main");main.innerHTML=h;
+ main.querySelectorAll("select[data-k]").forEach(e=>e.onchange=()=>{s.f[e.dataset.k]=e.value;render()});
+ document.getElementById("tog").onchange=e=>{s.tog=e.target.checked;render()};
+ document.getElementById("rst").onclick=()=>{s.f={};s.tog=d.togd;s.q="";render()};
+ document.getElementById("by").onchange=e=>{s.by=e.target.value;render()};
+ charts.forEach(c=>c.destroy());charts=[];
+ const tx=getComputedStyle(document.body).color,gr="rgba(128,128,128,.18)";
+ Chart.defaults.color=tx;Chart.defaults.font.family="Inter,system-ui,sans-serif";
+ // stacked by month
+ {const j=d.dims.findIndex(x=>x.k==s.by),jm=0,tops=[...agg(d,rows,s.by)].sort((a,b)=>b[1].n-a[1].n).map(e=>e[0]);
+  const keep=tops.slice(0,8),meses=[...d.dims[0].v].sort(),M={};
+  rows.forEach(r=>{let v=d.dims[j].v[r[j]];if(!keep.includes(v))v="Otros";const mm=d.dims[0].v[r[0]];(M[v]=M[v]||{})[mm]=(M[v][mm]||0)+r[nd]});
+  charts.push(new Chart("c0",{type:"bar",data:{labels:meses,datasets:Object.keys(M).map((v,i)=>({label:cut(v,50),data:meses.map(m=>M[v][m]||0),backgroundColor:PAL[i%10]}))},
+   options:{maintainAspectRatio:false,scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:gr}}},plugins:{legend:{position:"bottom",labels:{boxWidth:10}}}}}))}
+ d.charts.forEach((c,i)=>{const m=[...agg(d,rows,c[0])].sort((a,b)=>b[1].n-a[1].n),top=m.slice(0,c[1]=="bar"?10:7),rest=m.slice(c[1]=="bar"?10:7).reduce((a,e)=>a+e[1].n,0);
+  if(rest)top.push(["Otros",{n:rest}]);const pie=c[1]=="doughnut";
+  charts.push(new Chart("c"+(i+1),{type:c[1],data:{labels:top.map(e=>cut(e[0],pie?34:48)),datasets:[{data:top.map(e=>e[1].n),backgroundColor:pie?PAL:PAL[i%10],borderWidth:0,borderRadius:pie?0:4}]},
+   options:{maintainAspectRatio:false,indexAxis:pie?"x":"y",plugins:{legend:{display:pie,position:"right",labels:{boxWidth:10}},tooltip:{callbacks:{title:it=>top[it[0].dataIndex][0],label:it=>fmt(it.raw)+" ("+pct(it.raw,tot)+")"}}},
+    scales:pie?{}:{x:{grid:{color:gr}},y:{grid:{display:false}}}}}))});
+ {const m=[...agg(d,rows,"medio")].sort((a,b)=>b[1].n-a[1].n),mx=Math.max(1,...m.map(e=>e[1].n));
+  document.getElementById("med").innerHTML=`<table><thead><tr><th>Medio</th><th style="text-align:right">${d.unit}</th><th>% filtrado</th></tr></thead><tbody>${m.map(e=>`<tr><td>${esc(e[0])}</td><td class="n"><b>${fmt(e[1].n)}</b></td><td class="n">${pct(e[1].n,tot)}<span class="pb" style="width:${Math.round(80*e[1].n/mx)}px"></span></td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${fmt(tot)}</b></td><td class="n">100%</td></tr></tbody></table>`}
+ table(d,s,rows,tot);
+ document.getElementById("q").oninput=e=>{s.q=e.target.value;table(d,s,rows,tot)};
+}
+function table(d,s,rows,tot){
+ const nd=d.dims.length,ks=d.tbl,js=ks.map(k=>d.dims.findIndex(x=>x.k==k)),m=new Map();
+ rows.forEach(r=>{const key=js.map(j=>r[j]).join("|"),o=m.get(key)||{v:js.map(j=>d.dims[j].v[r[j]]),n:0,m:0};o.n+=r[nd];if(d.meas)o.m+=r[nd+1];m.set(key,o)});
+ let L=[...m.values()];const q=s.q.toLowerCase();if(q)L=L.filter(o=>o.v.join(" ").toLowerCase().includes(q));
+ const sk=s.sort;L.sort((a,b)=>(sk=="n"?a.n-b.n:sk=="m"?a.m-b.m:String(a.v[+sk]).localeCompare(b.v[+sk],"es",{numeric:true}))*(s.asc?1:-1));
+ const mx=Math.max(1,...L.map(o=>o.n));
+ let h=`<table><thead><tr>${ks.map((k,i)=>`<th data-s="${i}">${esc(d.dims[js[i]].l)}</th>`).join("")}<th data-s="n" style="text-align:right">${d.unit}</th><th>% filtrado</th>${d.meas?'<th data-s="m" style="text-align:right">Monto</th>':""}</tr></thead><tbody>`;
+ L.slice(0,300).forEach(o=>{h+=`<tr>${o.v.map(v=>`<td>${esc(v)}</td>`).join("")}<td class="n">${fmt(o.n)}</td><td class="n">${pct(o.n,tot)}<span class="pb" style="width:${Math.round(50*o.n/mx)}px"></span></td>${d.meas?`<td class="n">$${fmt(o.m)}</td>`:""}</tr>`});
+ h+=L.length?"":`<tr><td class="empty" colspan="9">Sin resultados con estos filtros</td></tr>`;
+ document.getElementById("tw").innerHTML=h+`</tbody></table>`+(L.length>300?`<p class="sub">Mostrando 300 de ${L.length} combinaciones; usa los filtros o la búsqueda.</p>`:"");
+ document.querySelectorAll("th[data-s]").forEach(t=>t.onclick=()=>{const v=t.dataset.s;s.asc=s.sort==v?!s.asc:false;s.sort=v;table(d,s,rows,tot)});
+}
+init();
+</script></body></html>
