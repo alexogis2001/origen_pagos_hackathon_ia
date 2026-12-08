@@ -9,6 +9,19 @@ const cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
 const ST={};let cur=0,charts=[];
 D.forEach((d,i)=>{ST[i]={f:{},tog:d.togd,by:d.dims[1].k,q:"",sort:"n",asc:false}});
 
+/* interacciones por mes·PC·medio (WhatsApp i6 + Calixta), sin sin-clasificar */
+const INT=new Map();
+D.forEach(d=>{
+  if(!d.ventasTbl)return;
+  const bi=d.dims.findIndex(x=>x.k==d.badk),bad=new Set(d.bad),nd=d.dims.length;
+  const ix=k=>d.dims.findIndex(x=>x.k==k);
+  d.rows.forEach(r=>{
+    if(bad.has(d.dims[bi].v[r[bi]]))return;
+    const key=[ix("mes"),ix("pc"),ix("medio")].map(j=>d.dims[j].v[r[j]]).join("|");
+    INT.set(key,(INT.get(key)||0)+r[nd]);
+  });
+});
+
 /* ---------- tema ---------- */
 function setTheme(t){
   if(t)document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme");
@@ -33,6 +46,16 @@ function rowsOf(d,s){
   });
 }
 function vis(d,rows,k){const j=d.dims.findIndex(x=>x.k==k);return rows.filter(r=>!NODATA.test(d.dims[j].v[r[j]]))}
+function vtaOf(d,r){
+  if(!d.ventasTbl)return 0;
+  const j=d.dims.findIndex(x=>x.k=="vta");
+  return d.dims[j].v[r[j]]=="Venta"?r[d.dims.length]:0;
+}
+function aggV(d,rows,k){
+  const j=d.dims.findIndex(x=>x.k==k),m=new Map();
+  rows.forEach(r=>{const v=d.dims[j].v[r[j]];m.set(v,(m.get(v)||0)+vtaOf(d,r))});
+  return m;
+}
 function agg(d,rows,k){
   const j=d.dims.findIndex(x=>x.k==k),nd=d.dims.length,m=new Map();
   rows.forEach(r=>{const v=d.dims[j].v[r[j]],o=m.get(v)||{n:0,m:0};o.n+=r[nd];if(d.meas)o.m+=r[nd+1];m.set(v,o)});
@@ -75,7 +98,9 @@ function render(){
   else drawCharts(d,s,rows,tot,nd);
 
   const m=[...agg(d,rows,"medio")].sort((a,b)=>b[1].n-a[1].n),mx=Math.max(1,...m.map(e=>e[1].n));
-  document.getElementById("med").innerHTML=`<table><thead><tr><th>Medio</th><th style="text-align:right">${d.unit}</th><th>% filtrado</th></tr></thead><tbody>${m.map(e=>`<tr><td>${esc(e[0])}</td><td class="n"><b>${fmt(e[1].n)}</b></td><td class="n">${pct(e[1].n,tot)}<span class="pb" style="width:${Math.round(80*e[1].n/mx)}px"></span></td></tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${fmt(tot)}</b></td><td class="n">100%</td></tr></tbody></table>`;
+  const V=aggV(d,rows,"medio"),vt=[...V.values()].reduce((a,b)=>a+b,0);
+  const vh=d.ventasTbl?'<th style="text-align:right">ventas</th>':"",vc=k=>d.ventasTbl?`<td class="n"><b>${fmt(V.get(k)||0)}</b></td>`:"";
+  document.getElementById("med").innerHTML=`<table><thead><tr><th>Medio</th><th style="text-align:right">${d.unit}</th><th>% filtrado</th>${vh}</tr></thead><tbody>${m.map(e=>`<tr><td>${esc(e[0])}</td><td class="n"><b>${fmt(e[1].n)}</b></td><td class="n">${pct(e[1].n,tot)}<span class="pb" style="width:${Math.round(80*e[1].n/mx)}px"></span></td>${vc(e[0])}</tr>`).join("")}<tr><td><b>Total</b></td><td class="n"><b>${fmt(tot)}</b></td><td class="n">100%</td>${d.ventasTbl?`<td class="n"><b>${fmt(vt)}</b></td>`:""}</tr></tbody></table>`;
   table(d,s,rows,tot);
   document.getElementById("q").oninput=e=>{s.q=e.target.value;table(d,s,rows,tot)};
 }
@@ -100,14 +125,16 @@ function drawCharts(d,s,rows,tot,nd){
 
 function table(d,s,rows,tot){
   const nd=d.dims.length,ks=d.tbl,js=ks.map(k=>d.dims.findIndex(x=>x.k==k)),m=new Map();
-  rows.forEach(r=>{const key=js.map(j=>r[j]).join("|"),o=m.get(key)||{v:js.map(j=>d.dims[j].v[r[j]]),n:0,m:0};o.n+=r[nd];if(d.meas)o.m+=r[nd+1];m.set(key,o)});
-  let L=[...m.values()];const q=s.q.toLowerCase();if(q)L=L.filter(o=>o.v.join(" ").toLowerCase().includes(q));
-  const sk=s.sort;L.sort((a,b)=>(sk=="n"?a.n-b.n:sk=="m"?a.m-b.m:String(a.v[+sk]).localeCompare(String(b.v[+sk]),"es",{numeric:true}))*(s.asc?1:-1));
+  rows.forEach(r=>{const key=js.map(j=>r[j]).join("|"),o=m.get(key)||{v:js.map(j=>d.dims[j].v[r[j]]),n:0,m:0};o.n+=r[nd];o.vt=(o.vt||0)+vtaOf(d,r);if(d.meas)o.m+=r[nd+1];m.set(key,o)});
+  let L=[...m.values()];
+  if(d.interCol)L.forEach(o=>{const g=k=>{const q=ks.indexOf(k);return q<0?null:o.v[q]};o.i=INT.get([g("mes"),g("pc"),g("medio")].join("|"))||0});
+  const q=s.q.toLowerCase();if(q)L=L.filter(o=>o.v.join(" ").toLowerCase().includes(q));
+  const sk=s.sort;L.sort((a,b)=>(sk=="n"?a.n-b.n:sk=="m"?a.m-b.m:sk=="i"?(a.i||0)-(b.i||0):sk=="vt"?(a.vt||0)-(b.vt||0):String(a.v[+sk]).localeCompare(String(b.v[+sk]),"es",{numeric:true}))*(s.asc?1:-1));
   const mx=Math.max(1,...L.map(o=>o.n));
-  let h=`<table><thead><tr>${ks.map((k,i)=>`<th data-s="${i}">${esc(d.dims[js[i]].l)}</th>`).join("")}<th data-s="n" style="text-align:right">${d.unit}</th><th>% filtrado</th>${d.meas?'<th data-s="m" style="text-align:right">Monto</th>':""}</tr></thead><tbody>`;
-  L.slice(0,300).forEach(o=>{h+=`<tr>${o.v.map(v=>`<td>${esc(v)}</td>`).join("")}<td class="n">${fmt(o.n)}</td><td class="n">${pct(o.n,tot)}<span class="pb" style="width:${Math.round(50*o.n/mx)}px"></span></td>${d.meas?`<td class="n">$${fmt(o.m)}</td>`:""}</tr>`});
+  let h=`<table><thead><tr>${ks.map((k,i)=>`<th data-s="${i}">${esc(d.dims[js[i]].l)}</th>`).join("")}${d.interCol?'<th data-s="i" style="text-align:right">Interacciones</th>':""}<th data-s="n" style="text-align:right">${d.unit}</th><th>% filtrado</th>${d.ventasTbl?'<th data-s="vt" style="text-align:right">ventas</th>':""}${d.meas?'<th data-s="m" style="text-align:right">Monto</th>':""}</tr></thead><tbody>`;
+  L.slice(0,300).forEach(o=>{h+=`<tr>${o.v.map(v=>`<td>${esc(v)}</td>`).join("")}${d.interCol?`<td class="n">${o.i?fmt(o.i):"—"}</td>`:""}<td class="n">${fmt(o.n)}</td><td class="n">${pct(o.n,tot)}<span class="pb" style="width:${Math.round(50*o.n/mx)}px"></span></td>${d.ventasTbl?`<td class="n">${fmt(o.vt||0)}</td>`:""}${d.meas?`<td class="n">$${fmt(o.m)}</td>`:""}</tr>`});
   if(!L.length)h+=`<tr><td class="empty" colspan="9">Sin resultados. Quita algún filtro o cambia la búsqueda.</td></tr>`;
-  document.getElementById("tw").innerHTML=h+`</tbody></table>`+(L.length>300?`<p class="note">Mostrando 300 de ${L.length} combinaciones; usa los filtros o la búsqueda.</p>`:"");
+  document.getElementById("tw").innerHTML=h+`</tbody></table>`+(L.length>300?`<p class="note">Mostrando 300 de ${L.length} combinaciones; usa los filtros o la búsqueda.</p>`:"")+(d.interCol?`<p class="note">Interacciones: se cruzan WhatsApp i6 y Calixta por mes, PC y medio. Si una combinación tiene varios primeros mensajes, el número se repite en cada fila. “—” = sin interacciones cruzadas.</p>`:"");
   document.querySelectorAll("th[data-s]").forEach(t=>t.onclick=()=>{const v=t.dataset.s;s.asc=s.sort==v?!s.asc:false;s.sort=v;table(d,s,rows,tot)});
 }
 
