@@ -1,0 +1,4 @@
+# CSV de origen: contienen datos personales, se descargan en cada corrida
+data/raw/*.csv
+data/raw/*.tmp
+__pycache__/

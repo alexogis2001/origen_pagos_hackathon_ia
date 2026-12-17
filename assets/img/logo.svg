@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 64" role="img" aria-label="Origen de ventas · Hackathon IA">
+  <rect width="64" height="64" rx="15" fill="#10233f"/>
+  <g fill="none" stroke="#7fd6c8" stroke-width="3.2" stroke-linecap="round">
+    <path d="M16 32 C28 32 30 17 46 17"/><path d="M16 32 H46"/><path d="M16 32 C28 32 30 47 46 47"/>
+  </g>
+  <circle cx="16" cy="32" r="6" fill="#f5a524"/>
+  <circle cx="46" cy="17" r="4" fill="#7fd6c8"/><circle cx="46" cy="32" r="4" fill="#7fd6c8"/><circle cx="46" cy="47" r="4" fill="#7fd6c8"/>
+  <text x="80" y="31" font-family="Plus Jakarta Sans,Segoe UI,Arial,sans-serif" font-size="25" font-weight="800" fill="#10233f">Origen de ventas</text>
+  <text x="80" y="53" font-family="Plus Jakarta Sans,Segoe UI,Arial,sans-serif" font-size="16" font-weight="600" fill="#0f766e">Hackathon IA</text>
+</svg>
